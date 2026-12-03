@@ -1,0 +1,20 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.*
+
+# Build outputs
+dist/
+dist-ssr/
+*.local
+
+# Vite & editor caches
+.vite/
+.DS_Store
+*.log
+npm-debug.log*
+
+# Environment files
+.env
+.env.*
+!.env.example
