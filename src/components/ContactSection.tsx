@@ -1,10 +1,14 @@
 import { FormEvent, useState } from 'react';
 import {
+  AlertCircle,
   Building2,
   Check,
+  CheckCircle2,
   Copy,
+  Database,
   Github,
   Linkedin,
+  Loader2,
   Mail,
   MapPin,
   Phone,
@@ -21,7 +25,12 @@ export function ContactSection() {
   const [senderEmail, setSenderEmail] = useState('');
   const [projectTopic, setProjectTopic] = useState('Web Development / AI Agent');
   const [message, setMessage] = useState('');
-  const [sentNotice, setSentNotice] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitStatus, setSubmitStatus] = useState<{
+    type: 'success' | 'error';
+    text: string;
+    recordId?: string;
+  } | null>(null);
 
   const handleCopy = async (text: string, type: 'email' | 'phone') => {
     try {
@@ -33,8 +42,7 @@ export function ContactSection() {
     }
   };
 
-  const handleSubmit = (e: FormEvent) => {
-    e.preventDefault();
+  const mailtoFallbackUrl = () => {
     const subject = encodeURIComponent(
       `Portfolio Inquiry: ${projectTopic} — ${senderName || 'Visitor'}`
     );
@@ -43,9 +51,55 @@ export function ContactSection() {
         senderName || 'Not specified'
       }\nReply Email: ${senderEmail || 'Not specified'}\nTopic: ${projectTopic}\n\nMessage:\n${message}`
     );
-    window.location.href = `mailto:${PORTFOLIO_PROFILE.email}?subject=${subject}&body=${body}`;
-    setSentNotice(true);
-    window.setTimeout(() => setSentNotice(false), 3500);
+    return `mailto:${PORTFOLIO_PROFILE.email}?subject=${subject}&body=${body}`;
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setSubmitting(true);
+    setSubmitStatus(null);
+
+    try {
+      const response = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: senderName,
+          email: senderEmail,
+          topic: projectTopic,
+          message,
+        }),
+      });
+
+      const data = (await response.json()) as {
+        ok?: boolean;
+        id?: string;
+        message?: string;
+        error?: string;
+      };
+
+      if (!response.ok || !data.ok) {
+        throw new Error(data.error || 'Unable to save inquiry right now.');
+      }
+
+      setSubmitStatus({
+        type: 'success',
+        text: data.message || 'Saved to MongoDB! Ayush will get back to you soon.',
+        recordId: data.id,
+      });
+      setSenderName('');
+      setSenderEmail('');
+      setMessage('');
+    } catch (err) {
+      const errMsg =
+        err instanceof Error ? err.message : 'Failed to connect to database.';
+      setSubmitStatus({
+        type: 'error',
+        text: errMsg,
+      });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -61,7 +115,8 @@ export function ContactSection() {
             </h2>
             <p className="mt-4 text-[15px] leading-relaxed text-slate-300 sm:text-base">
               Need a full-stack website, AI agent, automation workflow, custom chatbot, UI
-              redesign, bug fix, or video edit? Reach out directly via email or phone.
+              redesign, bug fix, or video edit? Submit your message directly below (saved to
+              MongoDB) or reach out via email or phone.
             </p>
 
             <div className="mt-8 space-y-4">
@@ -178,12 +233,12 @@ export function ContactSection() {
               className="glass-panel p-6 sm:p-8"
             >
               <form onSubmit={handleSubmit} className="space-y-4">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="font-display text-xl font-bold text-white">
-                    Quick Project Message
+                    Send Direct Message
                   </h3>
-                  <span className="font-mono text-xs text-slate-400">
-                    Opens your email app
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1 font-mono text-[11px] text-emerald-300">
+                    <Database className="h-3 w-3" /> MongoDB Connected
                   </span>
                 </div>
 
@@ -254,20 +309,55 @@ export function ContactSection() {
                   />
                 </div>
 
+                {submitStatus && (
+                  <div
+                    className={`flex items-start gap-2.5 rounded-xl border px-4 py-3 text-xs sm:text-sm ${
+                      submitStatus.type === 'success'
+                        ? 'border-emerald-400/35 bg-emerald-400/10 text-emerald-200'
+                        : 'border-rose-400/35 bg-rose-500/10 text-rose-200'
+                    }`}
+                  >
+                    {submitStatus.type === 'success' ? (
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+                    ) : (
+                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+                    )}
+                    <div>
+                      <div>{submitStatus.text}</div>
+                      {submitStatus.recordId && (
+                        <div className="mt-0.5 font-mono text-[11px] text-emerald-300/90">
+                          ID: {submitStatus.recordId}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
                   <button
                     type="submit"
-                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-400 via-sky-400 to-violet-500 px-6 py-3 text-sm font-bold text-slate-950 shadow-lg shadow-cyan-500/20 transition hover:scale-[1.02]"
+                    disabled={submitting}
+                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-400 via-sky-400 to-violet-500 px-6 py-3 text-sm font-bold text-slate-950 shadow-lg shadow-cyan-500/20 transition hover:scale-[1.02] disabled:cursor-not-allowed disabled:opacity-60"
                   >
-                    <Send className="h-4 w-4" />
-                    <span>Compose Email</span>
+                    {submitting ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <span>Saving to MongoDB...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Send className="h-4 w-4" />
+                        <span>Send Message</span>
+                      </>
+                    )}
                   </button>
 
-                  {sentNotice && (
-                    <span className="text-xs font-medium text-emerald-300">
-                      Email draft triggered for {PORTFOLIO_PROFILE.email}!
-                    </span>
-                  )}
+                  <a
+                    href={mailtoFallbackUrl()}
+                    className="text-xs font-medium text-slate-400 underline-offset-4 hover:text-cyan-300 hover:underline"
+                  >
+                    Or open in email app
+                  </a>
                 </div>
               </form>
             </TiltCard3D>

@@ -8,13 +8,15 @@ dist/
 dist-ssr/
 *.local
 
-# Vite & editor caches
+# Vite, TypeScript & Vercel caches
 .vite/
+.vercel/
+*.tsbuildinfo
 .DS_Store
 *.log
 npm-debug.log*
 
-# Environment files
+# Environment files (never commit secrets)
 .env
 .env.*
 !.env.example

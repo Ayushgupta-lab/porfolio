@@ -1,8 +1,25 @@
-import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react'
+import { defineConfig, Plugin } from 'vite';
+import react from '@vitejs/plugin-react';
+
+function localApiDevPlugin(): Plugin {
+  return {
+    name: 'local-api-dev-middleware',
+    async configureServer(server) {
+      await import('dotenv/config');
+      server.middlewares.use('/api/contact', async (req, res, next) => {
+        try {
+          const mod = await server.ssrLoadModule('/api/contact.ts');
+          await mod.default(req, res);
+        } catch (err) {
+          next(err);
+        }
+      });
+    },
+  };
+}
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), localApiDevPlugin()],
   build: {
     rollupOptions: {
       output: {
@@ -14,4 +31,4 @@ export default defineConfig({
       },
     },
   },
-})
+});
